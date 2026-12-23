@@ -1,58 +1,89 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SCMS: Samiti & Cooperative Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A web application for running a samiti or cooperative: members, savings, shares, loans, cash and bank, accounting, branches and reports in one place. Every money movement is posted to a double-entry ledger, and every balance is calculated from it.
 
-## About Laravel
+![PHP](https://img.shields.io/badge/PHP-8.3+-777BB4?logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB%20%2F%20MySQL-003545?logo=mariadb&logoColor=white)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952B3?logo=bootstrap&logoColor=white)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Area | What it covers |
+|---|---|
+| **Members** | Registration, member number per branch, nominees, private documents, CSV import, statements, admission fee |
+| **Savings** | Savings schemes including DPS and FDR terms, deposits, withdrawals, interest, arrears report |
+| **Shares** | Share capital and dividends |
+| **Loans** | Applications with guarantors and collateral, approval, disbursement, repayment with penalties, rescheduling, write-off and recovery |
+| **Cash & bank** | Cash drawers, bank accounts, transfers, bank reconciliation |
+| **Accounting** | Chart of accounts, journal, income and expense vouchers, financial years and year-end closing |
+| **Reports** | Cash book, ledger, trial balance, income & expenditure, balance sheet, loan portfolio, savings and branch reports, with CSV download |
+| **SMS** | Optional messages to members for postings and installment reminders |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+The interface has a Bangla translation ([lang/bn.json](lang/bn.json)).
 
-## Learning Laravel
+## How it protects the accounts
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **The ledger is the source of truth.** Balances and reports are sums of posted journal lines. A weekly job reports any cached balance that differs from the ledger.
+- **Posted entries are never edited.** Corrections are made with a reversing entry.
+- **Maker-checker.** By default, the person who writes an income or expense voucher cannot post it. Large withdrawals can require approval.
+- **Branch isolation.** Staff see only the branches they are assigned to.
+- **Role-based access.** Ready-made roles: Field Officer, Cashier, Branch Manager, Accountant and Auditor.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Architecture
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| Part | Responsibility |
+|---|---|
+| This repository | Members, dashboard, roles, menu, first set-up |
+| [`scms/finance`](https://github.com/rakibhosain2302/scms-finance) | Accounting engine, savings, shares, loans, cash and bank, reports |
+| `nit/master` (private package) | Sign-in, users, roles and permissions, branches, approvals, activity log, UI layout |
 
-## Agentic Development
+The design decisions are described in [docs/architecture.md](docs/architecture.md).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Installation
+
+> [!NOTE]
+> SCMS depends on `nit/master`, which is a private package. Without access to it, `composer install` will fail, so this repository is mainly for reading the code.
+
+**Requirements:** PHP 8.3+ with `pdo_mysql`, Composer, and MariaDB 10.6+ or MySQL 8. SQLite is not supported for finance postings.
+
+1. Clone this repository and get both packages. Then set their paths under `repositories` in `composer.json`.
+
+2. Install and create the environment file:
+
+   ```bash
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+3. Set `DB_CONNECTION=mariadb` (or `mysql`) and the other `DB_*` values in `.env`, then run:
+
+   ```bash
+   php artisan migrate
+   php artisan scms:setup --admin-email=you@example.com --branch="Head Office" --branch-code=HO
+   php artisan storage:link
+   php artisan serve
+   ```
+
+`scms:setup` creates the admin, roles, chart of accounts, first branch, financial year and cash drawer. It prints the admin password once and is safe to run again. Add `--samples` for sample savings schemes and loan products.
+
+For production settings, the scheduler and moving existing data in, see [docs/deployment.md](docs/deployment.md).
+
+## Tests
+
+The tests need an empty MariaDB database named `scms_test` and refuse to run on any other:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Not included yet
 
-## Contributing
+- Transactions between branches
+- Statutory report format of the cooperative department
+- Self-service portal for members
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Author
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+**Rakib Hosain** · [Portfolio](https://rakibhosain.vercel.app) · [GitHub](https://github.com/rakibhosain2302)
